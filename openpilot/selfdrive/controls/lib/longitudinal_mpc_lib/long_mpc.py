@@ -74,7 +74,7 @@ def get_T_FOLLOW(personality=log.LongitudinalPersonality.standard):
   elif personality==log.LongitudinalPersonality.standard:
     return 1.45
   elif personality==log.LongitudinalPersonality.aggressive:
-    return 1.25
+    return 1.05
   else:
     raise NotImplementedError("Longitudinal personality not supported")
 
@@ -329,7 +329,9 @@ class LongitudinalMpc:
 
     self.params[:,0] = ACCEL_MIN
     self.params[:,1] = ACCEL_MAX
-    self.params[:,2] = np.min(x_obstacles, axis=1)
+    # Tighten Aggressive stopped buffer from 6.0 m -> 4.5 m (~15 ft) without touching FCW or other personalities
+    stop_dist_trim = 1.5 if personality == log.LongitudinalPersonality.aggressive else 0.0
+    self.params[:,2] = np.min(x_obstacles, axis=1) + stop_dist_trim
     self.params[:,3] = np.copy(self.a_prev)
     self.params[:,4] = t_follow
     self.params[:,5] = LEAD_DANGER_FACTOR
