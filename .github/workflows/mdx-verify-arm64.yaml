@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        revision: ${{ fromJSON(github.event.before == '1b7b069c3e435a7061659f91f86497e86fcb1747' && '["base","head"]' || '["head"]') }}
+        revision: [base, head]
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 45
     env:
@@ -33,7 +33,43 @@ jobs:
           test "$(grep -c '^ ' "$RUNNER_TEMP/pins")" = 7
           test "$(wc -l < "$RUNNER_TEMP/pins")" = 7
           echo "source $SOURCE"; cat "$RUNNER_TEMP/pins"
+          # Compare the actual checkout bytes (including the five ordinary npz blobs) first.
+          python3 - <<'PY'
+          import hashlib, os, pathlib, subprocess
+
+          def git(root,*args):
+            return subprocess.check_output(['git','-C',str(root),*args])
+
+          def verify(root):
+            count = 0
+            for item in git(root,'ls-tree','-rz','HEAD').split(b'\0')[:-1]:
+              fields, path = item.split(b'\t',1)
+              mode, kind, oid = fields.split()
+              p = root / os.fsdecode(path)
+              if kind == b'commit':
+                assert not p.is_symlink() and git(p,'rev-parse','HEAD').strip() == oid, p
+                count += verify(p)
+                continue
+              assert kind == b'blob' and p.is_symlink() == (mode == b'120000'), p
+              if not p.is_symlink():
+                assert p.is_file() and bool(p.stat().st_mode & 0o111) == (mode == b'100755'), p
+              data = os.fsencode(os.readlink(p)) if p.is_symlink() else p.read_bytes()
+              assert hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest().encode() == oid, p
+              count += 1
+            return count
+
+          print('Verified raw files and modes:', verify(pathlib.Path('.')))
+          PY
+          # The runner's native clean filter converts five ordinary Git fixtures into pointers.
+          # Use raw Git comparison for those files, only in this disposable checkout, never ignore changes.
+          attr="$(git rev-parse --git-path info/attributes)"
+          test ! -e "$attr"
+          mkdir -p "$(dirname "$attr")"
+          for i in 0 1 2 3 eci; do
+            echo "openpilot/common/tests/fixtures/qrcode_${i}.npz -filter" >> "$attr"
+          done
           python3 tools/mdx/check_stock.py
+          rm "$attr"
           echo '9152c8776922a22ebfb984ce62c071a9abcc1fad7446641a86232c99f4c753ad  openpilot/common/hardware/comma/agnos.json' | sha256sum -c
           python3 lfs.py pull --exclude=''
           python3 - <<'PY'
@@ -111,7 +147,8 @@ jobs:
           test -f /AGNOS && test "$(uname -m)" = aarch64
           cat /VERSION; clang --version | head -1
           mkdir /data/src
-          cp -R /src/. /data/src/
+          cp -R /data/openpilot/. /data/src/
+          cp /src/.gitmodules /data/src/
           cd /data/src
           /usr/bin/uv sync --frozen
           /usr/bin/uv pip install --python /data/venv/bin/python 'tinymesa==25.2.7.2'
