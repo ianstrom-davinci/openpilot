@@ -1,0 +1,165 @@
+name: MDX offline ARM64 verification
+on:
+  push:
+    branches: [mdx-sp-1.0-dev]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'ianstrom-davinci/openpilot' && github.actor == 'ianstrom-davinci'
+    strategy:
+      fail-fast: false
+      matrix:
+        revision: ${{ fromJSON(github.event.before == '1b7b069c3e435a7061659f91f86497e86fcb1747' && '["base","head"]' || '["head"]') }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    env:
+      GIT_LFS_SKIP_SMUDGE: '1'
+      SOURCE: ${{ matrix.revision == 'base' && '1b7b069c3e435a7061659f91f86497e86fcb1747' || github.sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ env.SOURCE }}
+          submodules: recursive
+          persist-credentials: false
+      - name: Check pinned sources before hydrating public assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = aarch64
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          test "$(git rev-parse HEAD:opendbc_repo)" = "$(git -C opendbc_repo rev-parse HEAD)"
+          git submodule status --recursive > "$RUNNER_TEMP/pins"
+          test "$(grep -c '^ ' "$RUNNER_TEMP/pins")" = 7
+          test "$(wc -l < "$RUNNER_TEMP/pins")" = 7
+          echo "source $SOURCE"; cat "$RUNNER_TEMP/pins"
+          python3 tools/mdx/check_stock.py
+          echo '9152c8776922a22ebfb984ce62c071a9abcc1fad7446641a86232c99f4c753ad  openpilot/common/hardware/comma/agnos.json' | sha256sum -c
+          python3 lfs.py pull --exclude=''
+          python3 - <<'PY'
+          import hashlib, pathlib, subprocess
+          import lfs
+          objects = lfs.pointers_for_index()
+          assert len(objects) == 282
+          for (oid, size), paths in objects.items():
+            for name in paths:
+              p = pathlib.Path(name)
+              assert p.is_file() and not p.is_symlink() and p.stat().st_size == size, name
+              with p.open('rb') as f:
+                assert hashlib.file_digest(f, 'sha256').hexdigest() == oid, name
+          print('LFS payloads verified:', len(objects))
+          PY
+          mkdir -p "$RUNNER_TEMP/data/openpilot" "$RUNNER_TEMP/models"
+          python3 tools/release/release_files.py | xargs -0 cp -pR --parents -t "$RUNNER_TEMP/data/openpilot" --
+      - name: Match six compiled runtime files to the same upstream model and compiler
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD:tinygrad_repo)" = 8ece463716190a5ccc93d6a0f3894b97f726eae2
+          cd openpilot/selfdrive/modeld/models
+          echo '586696c9557db8523c1bf47d21e6dcb6bfd7a6076eab39e550dbaa21cf80840c  driving_supercombo.onnx' | sha256sum -c
+          echo '107163fb8f7846310db4e4b1a2354dd9cd19ef707647463225c8049c3b5c2af0  dmonitoring_model.onnx' | sha256sum -c
+          cd "$RUNNER_TEMP/models"
+          # Staging was made from 273a337e. Model digests and both ONNX/Tinygrad pairs checked independently.
+          cat > sums <<'EOF'
+          2dd6981ffe3939e090ad105024c285a65ec8b61b1e911d158d7f6a49e1595def  dm_warp_1344x760_tinygrad.pkl
+          8a23e14a387df63976d691305df6988fffb53f4d54a59a6241bea5bdbb18fb11  dm_warp_1928x1208_tinygrad.pkl
+          4fee69e4069c77a8e1cc41e1b39105c0de1e313cc9dfe02b8605c0137dee5329  dmonitoring_model_tinygrad.pkl
+          6345693ac91e1234e938b0527ba8c65e64a24dd47bf98528b962de95437020ab  driving_tinygrad.pkl
+          f6856c5215fd1c65bf1548b04ce559e5c292ec8fe1cc9ad8e2ecbcad749fc3db  driving_warp_1344x760_tinygrad.pkl
+          f1553e8d5d69018f0e88ae236f50d86bfa00f367e58bc790b7ab0af20c8d4cfa  driving_warp_1928x1208_tinygrad.pkl
+          EOF
+          while read -r hash file; do
+            curl -fsSL --retry 3 --proto '=https' "https://raw.githubusercontent.com/sunnypilot/sunnypilot/ab4901c027b735e74d40727e09fe79b00a844f8e/openpilot/selfdrive/modeld/models/$file" -o "$file"
+            echo "$hash  $file" | sha256sum -c
+          done < sums
+      - name: Import only the verified AGNOS userspace on this disposable runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          read -r url hash raw < <(python3 -c "import json; p=next(x for x in json.load(open('openpilot/common/hardware/comma/agnos.json')) if x['name']=='system'); print(p['url'],p['hash'],p['hash_raw'])")
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 --proto '=https' "$url" -o system.xz
+          xz -dc system.xz > sparse.img
+          echo "$hash  sparse.img" | sha256sum -c
+          sudo apt-get -qq update
+          sudo apt-get -qq install -y --no-install-recommends android-sdk-libsparse-utils
+          simg2img sparse.img system.img
+          echo "$raw  system.img" | sha256sum -c
+          mkdir linux-root
+          sudo mount -t ext4 -o loop,ro,noload,nosuid,nodev,noexec system.img linux-root
+          trap 'sudo umount linux-root' EXIT
+          test "$(cat linux-root/VERSION)" = 20.8-sunnypilot.1
+          sudo tar -C linux-root --exclude=./etc/resolv.conf -cf - . | docker import - mdx-agnos:checked
+          sudo umount linux-root
+          trap - EXIT
+          rm system.xz sparse.img system.img
+      - name: Compile the runtime, validate ARM64 outputs and hash the local test archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          # No privileged container, host sockets, devices, secrets, deployment, installer, manager or updater.
+          t="$RUNNER_TEMP"
+          mkdir -p "$t/data/home" "$t/data/tmp" "$t/data/cache"
+          touch "$t/ion-placeholder"
+          args=(--rm --cap-drop=ALL --security-opt=no-new-privileges --user "$(id -u):$(id -g)" -e HOME=/data/home -e CI=true
+                -e UV_PROJECT_ENVIRONMENT=/data/venv -e UV_PYTHON_INSTALL_DIR=/data/python -e UV_PYTHON_PREFERENCE=managed
+                -e TMPDIR=/data/tmp -v "$t/data:/data" -v "$GITHUB_WORKSPACE:/src:ro" -v "$t/models:/verified:ro"
+                -v "$t/ion-placeholder:/dev/ion:ro" -i mdx-agnos:checked bash -se)
+          docker run "${args[@]}" <<'DEPS'
+          set -eo pipefail
+          test -f /AGNOS && test "$(uname -m)" = aarch64
+          cat /VERSION; clang --version | head -1
+          mkdir /data/src
+          cp -R /src/. /data/src/
+          cd /data/src
+          /usr/bin/uv sync --frozen
+          /usr/bin/uv pip install --python /data/venv/bin/python 'tinymesa==25.2.7.2'
+          DEPS
+          docker run --network=none "${args[@]}" <<'BUILD'
+          set -eo pipefail
+          export PATH="/data/venv/bin:$PATH" VIRTUAL_ENV=/data/venv
+          cd /data/openpilot
+          export PYTHONPATH="$PWD:$PWD/msgq_repo:$PWD/opendbc_repo:$PWD/rednose_repo:$PWD/teleoprtc_repo:$PWD/tinygrad_repo"
+          test -f /AGNOS; test -e /dev/ion; test ! -e .gitmodules
+          # Same QCOM warp compiler mock as upstream. Only the disposable build recipe changes.
+          script=openpilot/selfdrive/modeld/SConscript
+          cp "$script" /data/model-recipe
+          sed -i "s/'DEV=QCOM /'DEV=MOCK+QCOM HCQ_RUNTIME_DEV=CPU:LLVM:arm64,cortex-a75,fp-armv8,sha2,lse,neon,crc,aes /" "$script"
+          grep -q "'DEV=MOCK+QCOM " "$script"
+          SKIP_TINYGRAD_COMPILE=1 scons -j4 cache_dir=/data/cache --minimal
+          cp /data/model-recipe "$script"
+          # Use verified precompiled models as upstream does; do not deserialize downloaded pickles here.
+          models=openpilot/selfdrive/modeld/models
+          for res in 1344x760 1928x1208; do
+            test -s "$models/driving_warp_${res}_tinygrad.pkl"
+            sha256sum "$models/driving_warp_${res}_tinygrad.pkl"
+          done
+          cp /verified/*.pkl "$models/"
+          (cd "$models" && sha256sum -c /verified/sums)
+          for exe in openpilot/system/loggerd/{loggerd,encoderd,bootlog} openpilot/system/camerad/camerad openpilot/selfdrive/pandad/pandad; do
+            test -x "$exe"
+            readelf -h "$exe" | grep -E 'Machine:.*AArch64'
+            ldd "$exe" > /data/link-check
+            if grep 'not found' /data/link-check; then exit 1; fi
+            sha256sum "$exe"
+          done
+          test -s panda/board/obj/panda_h7.bin.signed
+          test -s msgq_repo/msgq/visionipc/visionbuf_ion.os
+          python3 -m compileall -q openpilot/selfdrive openpilot/system openpilot/common
+          python3 - <<'PY'
+          import platform, pathlib
+          assert platform.machine() == 'aarch64'
+          from openpilot.cereal import messaging
+          from openpilot.common.params import Params
+          from opendbc.car.honda.tests.test_mdx_replay import mdx_params
+          cp, _ = mdx_params()
+          assert cp.dashcamOnly and cp.carFingerprint == 'ACURA_MDX_4G'
+          assert pathlib.Path('openpilot/selfdrive/controls/lib/longitudinal_mpc_lib/c_generated_code').is_dir()
+          print('ARM64 runtime import and MDX passive parameter check passed')
+          PY
+          sha256sum panda/board/obj/panda_h7.bin.signed
+          tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --exclude='*.o' --exclude='*.os' --exclude='*.a' --exclude='__pycache__' -cf /data/offline-test.tar .
+          sha256sum /data/offline-test.tar
+          echo 'Verification only: no manager launch, QCOM inference, board access, boot or vehicle validation.'
+          BUILD

@@ -22,3 +22,9 @@ The reference is **unmodified sunnypilot 1.0 driving behavior**, not an exact co
 - Reconcile with a stable 1.0-based sunnypilot release. Verify complete build, LFS assets, all submodules, storage, power and an independent recovery plan. The launcher can update AGNOS and reboot; starting it is not a dry run.
 - Verify persisted personality, active bundle/runner, control mode and other user overrides. Source defaults do not reset a device. Do not auto-reset preferences.
 - Require real trace, bench, safety and controlled validation before active use. On this platform stock ACC differs from Alpha Longitudinal, which can disable factory collision mitigation including automatic emergency braking and forward collision warnings. This branch does not enable that transition.
+
+## Offline evidence contract
+
+Do not use a boolean, CAN silence, an inferred fault-free state or a retimestamped delivery as an independent relay or safety reading. The replay observer requires separately tagged, increasing acquisition sequences and timestamps for both sources; missing evidence cannot qualify a start. Only tests manufacture synthetic samples. The recorder must establish real provenance, clock alignment and physical relay status. The reader cannot authenticate a fabricated source. The 30 ms screen is deliberately restrictive and **not** a vehicle requirement. A lower-rate log is insufficient for this test; do not interpolate it to manufacture readiness.
+
+The branch-only ARM64 workflow runs on standard hosted ARM hardware with read-only repository access. It uses the pinned AGNOS userspace and release file selection, compiles the on-device runtime with the upstream warp compiler mock, and verifies six pinned precompiled model files. It does not start the manager, launch a vehicle interface, flash hardware, publish a build or retain a downloadable installer. A successful job is not a boot test or evidence of hardware inference.

@@ -27,7 +27,13 @@ DBC_EDITS = {
   'opendbc/car/honda/carcontroller.py': ('229768ea70afb01cab88b7f650fec9b740797737', '8c40306d43b31581af63230f718e1af7cff2960a'),
   'opendbc/car/honda/interface.py': ('f294e4f89169112aa45975f0ca90ca21c2466e43', '26450f56eee964a2d2b758c22ee3dd318884200a'),
 }
-APP_EXTRA = {'MDX-DEVELOPMENT.md', 'tools/mdx/check_stock.py'}
+ADDITION_BLOBS = {
+  '.github/workflows/mdx-verify-arm64.yaml': '4883a9d9159c0b3f795128dbbd56215c1c4781fb',
+  'opendbc/car/honda/mdx_replay.py': '5e4b5116cd96cf2827bc4a410ed6a89256e50696',
+  'opendbc/car/honda/tests/test_mdx_replay.py': 'b2a37445ac1aa56dbf7bfaef90f875792db7e8f1',
+  'opendbc/car/honda/tests/test_mdx_passive.py': '10523d353ff7e56b058673a2c4432159c1db8d01',
+}
+APP_EXTRA = {'MDX-DEVELOPMENT.md', 'tools/mdx/check_stock.py', '.github/workflows/mdx-verify-arm64.yaml'}
 DBC_EXTRA = {'MDX-DEVELOPMENT.md', 'opendbc/car/honda/mdx_replay.py', 'opendbc/car/honda/tests/test_mdx_passive.py',
              'opendbc/car/honda/tests/test_mdx_replay.py'}
 
@@ -54,6 +60,8 @@ def check(root, expected, edits, extra):
       raise SystemExit(f'Unmerged: {name}')
     seen.add(name)
     if name in extra:
+      if name in ADDITION_BLOBS and oid.decode() != ADDITION_BLOBS[name]:
+        raise SystemExit(f'Unreviewed addition: {name}')
       if mode != b'100644':
         raise SystemExit(f'Unexpected extra file mode: {name}')
       continue
