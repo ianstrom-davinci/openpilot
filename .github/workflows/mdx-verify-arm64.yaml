@@ -150,7 +150,9 @@ jobs:
           cp -R /data/openpilot/. /data/src/
           cp /src/.gitmodules /data/src/
           cd /data/src
-          /usr/bin/uv sync --frozen
+          # SConstruct imports ncurses even on the embedded target; it is in the locked tools extra.
+          /usr/bin/uv sync --frozen --extra tools
+          /data/venv/bin/python -c 'import acados, capnproto, ffmpeg, json11, ncurses, zstd, nanobind, eigen'
           /usr/bin/uv pip install --python /data/venv/bin/python 'tinymesa==25.2.7.2'
           DEPS
           docker run --network=none "${args[@]}" <<'BUILD'

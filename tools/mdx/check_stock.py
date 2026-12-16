@@ -28,7 +28,7 @@ DBC_EDITS = {
   'opendbc/car/honda/interface.py': ('f294e4f89169112aa45975f0ca90ca21c2466e43', '26450f56eee964a2d2b758c22ee3dd318884200a'),
 }
 ADDITION_BLOBS = {
-  '.github/workflows/mdx-verify-arm64.yaml': '66a72be22664d6907a1b325c1ec47760c8e22b9b',
+  '.github/workflows/mdx-verify-arm64.yaml': '8a31edc6b22eab593a039015ec982fbfd758bb88',
   'opendbc/car/honda/mdx_replay.py': '5e4b5116cd96cf2827bc4a410ed6a89256e50696',
   'opendbc/car/honda/tests/test_mdx_replay.py': 'b2a37445ac1aa56dbf7bfaef90f875792db7e8f1',
   'opendbc/car/honda/tests/test_mdx_passive.py': '10523d353ff7e56b058673a2c4432159c1db8d01',
