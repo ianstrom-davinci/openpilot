@@ -1,0 +1,24 @@
+# 2022–24 MDX development — not for installation or driving
+
+Directly based on [sunnypilot master 273a337e](https://github.com/sunnypilot/sunnypilot/commit/273a337e4017665a383d8dbbc1f2fd9735d769a9), following the openpilot 1.0 merge. This is source, not a stable release or a prebuilt device image. `opendbc_repo` pins the companion vehicle library. No MVL dependency.
+
+For `ACURA_MDX_4G`, the application selects passive mode and `noOutput` after parameter overrides. The vehicle library independently blocks controller output and Honda ECU initialization. The TJA encoder is tested only in memory. Startup analysis is a separate offline observer, **not a live handoff fix**. Fingerprinting/firmware queries are distinct from controller output; this application is not a listen-only CAN tool.
+
+## Reproduce the checks
+
+With Git, Python and the upstream vehicle-library test dependencies installed, initialize the pinned `opendbc_repo`, then run:
+
+```sh
+python3 tools/mdx/check_stock.py
+(cd opendbc_repo && python3 -m pytest -q opendbc/car/honda/tests/test_mdx*.py)
+```
+
+See [vehicle-library checks](opendbc_repo/MDX-DEVELOPMENT.md) for the broader suite. The stock check reconstructs both upstream index manifests after verifying the exact reviewed changes. It works on shallow checkouts, rejects unexpected files and detects unstaged modifications. Check with a clean working tree. For any upstream change, independently compare the new upstream trees and reviewed MDX patches before changing the pins. The upstream digest can be reproduced by running `git ls-files --stage -z | sha256sum` in a clean checkout of each pinned upstream commit.
+
+The reference is **unmodified sunnypilot 1.0 driving behavior**, not an exact copy of the earlier comma release tag. The inherited Scarab pointer, Standard personality default, planner, following and stopped gaps, acceleration/jerk, launch behavior, pedal calibration and model selection are unchanged. The check covers source and Git LFS pointers, not downloaded model bytes, active device settings or inference.
+
+## Before any device trial
+
+- Reconcile with a stable 1.0-based sunnypilot release. Verify complete build, LFS assets, all submodules, storage, power and an independent recovery plan. The launcher can update AGNOS and reboot; starting it is not a dry run.
+- Verify persisted personality, active bundle/runner, control mode and other user overrides. Source defaults do not reset a device. Do not auto-reset preferences.
+- Require real trace, bench, safety and controlled validation before active use. On this platform stock ACC differs from Alpha Longitudinal, which can disable factory collision mitigation including automatic emergency braking and forward collision warnings. This branch does not enable that transition.
