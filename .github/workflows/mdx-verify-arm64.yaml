@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 45
     env:
       GIT_LFS_SKIP_SMUDGE: '1'
-      SOURCE: ${{ matrix.revision == 'base' && '1b7b069c3e435a7061659f91f86497e86fcb1747' || github.sha }}
+      SOURCE: ${{ matrix.revision == 'base' && 'a14f8d949fee16696f315f7808aa4716d4c7de1d' || github.sha }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -96,7 +96,7 @@ jobs:
           echo '586696c9557db8523c1bf47d21e6dcb6bfd7a6076eab39e550dbaa21cf80840c  driving_supercombo.onnx' | sha256sum -c
           echo '107163fb8f7846310db4e4b1a2354dd9cd19ef707647463225c8049c3b5c2af0  dmonitoring_model.onnx' | sha256sum -c
           cd "$RUNNER_TEMP/models"
-          # Staging was made from 273a337e. Model digests and both ONNX/Tinygrad pairs checked independently.
+          # Both updated staging and dev match these six files, ONNX inputs and compiler revision.
           cat > sums <<'EOF'
           2dd6981ffe3939e090ad105024c285a65ec8b61b1e911d158d7f6a49e1595def  dm_warp_1344x760_tinygrad.pkl
           8a23e14a387df63976d691305df6988fffb53f4d54a59a6241bea5bdbb18fb11  dm_warp_1928x1208_tinygrad.pkl
@@ -106,7 +106,7 @@ jobs:
           f1553e8d5d69018f0e88ae236f50d86bfa00f367e58bc790b7ab0af20c8d4cfa  driving_warp_1928x1208_tinygrad.pkl
           EOF
           while read -r hash file; do
-            curl -fsSL --retry 3 --proto '=https' "https://raw.githubusercontent.com/sunnypilot/sunnypilot/ab4901c027b735e74d40727e09fe79b00a844f8e/openpilot/selfdrive/modeld/models/$file" -o "$file"
+            curl -fsSL --retry 3 --proto '=https' "https://raw.githubusercontent.com/sunnypilot/sunnypilot/09abaafb527c1085e8cf13d6da8ee446d527ef0a/openpilot/selfdrive/modeld/models/$file" -o "$file"
             echo "$hash  $file" | sha256sum -c
           done < sums
       - name: Import only the verified AGNOS userspace on this disposable runner
@@ -155,7 +155,7 @@ jobs:
           /data/venv/bin/python -c 'import acados, capnproto, ffmpeg, json11, ncurses, zstd, nanobind, eigen'
           /usr/bin/uv pip install --python /data/venv/bin/python 'tinymesa==25.2.7.2'
           DEPS
-          docker run --network=none "${args[@]}" <<'BUILD'
+          docker run --network=none -e MDX_REVISION=${{ matrix.revision }} "${args[@]}" <<'BUILD'
           set -eo pipefail
           export PATH="/data/venv/bin:$PATH" VIRTUAL_ENV=/data/venv
           cd /data/openpilot
@@ -200,5 +200,44 @@ jobs:
           sha256sum panda/board/obj/panda_h7.bin.signed
           tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --exclude='*.o' --exclude='*.os' --exclude='*.a' --exclude='__pycache__' -cf /data/offline-test.tar .
           sha256sum /data/offline-test.tar
+          # Use the OS interpreter, not the toolchain venv. Only in this disposable networkless container.
+          if [ "$MDX_REVISION" = head ]; then
+            unset VIRTUAL_ENV
+            export PATH="/usr/local/venv/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" DEV=CPU OPENPILOT_PREFIX=mdx_arm
+            mkdir -p /dev/shm/msgq_mdx_arm /data/params /data/log /data/media/0/realdata
+            timeout 180 /usr/local/venv/bin/python -B -u - <<'PROBE'
+          import argparse, hashlib, json, logging, lzma, os, platform, struct, subprocess, sys, time
+          from collections.abc import Generator
+          from importlib.metadata import version
+          from pathlib import Path
+          from unittest.mock import patch
+          import unittest
+          import requests
+          import pyray
+
+          assert platform.machine() == 'aarch64' and Path('/VERSION').read_text().strip() == '20.8-sunnypilot.1'
+          assert sys.prefix == '/usr/local/venv' and os.environ['DEV'] == 'CPU'
+          print('AGNOS Python imports passed:', sys.version.split()[0], 'raylib', version('comma-deps-raylib'),
+                'legacy GuiTextAlignment present:', hasattr(pyray, 'GuiTextAlignment'))
+          # The runner has no device-tree model. Supply only the model name. Do not start any processes or UI.
+          with patch('openpilot.common.hardware.comma.hardware.get_device_type', return_value='mici'):
+            from openpilot.system.manager import manager
+            from openpilot.selfdrive.car import card
+            from openpilot.sunnypilot.modeld_v2 import modeld
+            assert callable(manager.main) and callable(card.main) and callable(modeld.main)
+            assert all(proc.proc is None for proc in manager.managed_processes.values())
+            print('AGNOS manager, card and modeld imports passed (mici fixture)')
+            tests = ['openpilot.sunnypilot.modeld_v2.tests.test_camera_offset_helper',
+                     'openpilot.sunnypilot.modeld_v2.tests.test_clear_turn_desire',
+                     'openpilot.sunnypilot.reproject_c4.tests.test_geometry']
+            result = unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromNames(tests))
+            assert result.wasSuccessful() and result.testsRun == 11 and not result.skipped
+            print('AGNOS CPU camera, turn and projection tests passed:', result.testsRun)
+            from openpilot.selfdrive.ui import ui
+            assert callable(ui.main) and not ui.BIG_UI and callable(ui.MiciMainLayout)
+            assert all(proc.proc is None for proc in manager.managed_processes.values())
+            print('AGNOS comma four UI import passed (mici fixture, not rendered)')
+          PROBE
+          fi
           echo 'Verification only: no manager launch, QCOM inference, board access, boot or vehicle validation.'
           BUILD

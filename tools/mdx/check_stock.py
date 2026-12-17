@@ -11,16 +11,16 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
 DBC = ROOT / 'opendbc_repo'
-DBC_BASE = 'bce48b33482ade404091adcf06f5e3d601769bb4'
+DBC_BASE = '1ed5c2331c72d832ad39affeb09ad2eb684f75f6'
 # SHA-256 of the complete upstream `git ls-files --stage -z` manifests. These
 # include modes, paths and object IDs, never authors, timestamps or Git history.
-# sunnypilot/sunnypilot 273a337e4017665a383d8dbbc1f2fd9735d769a9; sunnypilot/opendbc DBC_BASE above.
-APP_MANIFEST = '5ce16747d139f0197cc58cc9a2733c17a965c6ac2d9e10b38a6bce9c785ba118'
-DBC_MANIFEST = 'c6788e508ef8538d60525e0b39a083ebb7aa2b26539c6bc14562fa9622dda9af'
+# sunnypilot/sunnypilot a5e55a425449d09d4f977f56d9a513b75b7e183c; sunnypilot/opendbc DBC_BASE above.
+APP_MANIFEST = '696023f4078474ba58ffa7c0bac3d2a6f9c0d148d8f625fb523acb410d51a439'
+DBC_MANIFEST = 'f5fd0a567af16f37f1d74d2daad7846f52698e1ea8776738061856dd7bafc89e'
 # Original and separately reviewed object IDs. No wildcard exceptions for
 # planners, model selection, pedal maps, controller code or safety policies.
 APP_EDITS = {
-  '.gitmodules': ('700963bd4e03e60d785ef32dda2f9fbb64682027', '782da548a2dc56f6f44264f16463d38e11f8a695'),
+  '.gitmodules': ('31b566f17c737671c99843cbbd6b778e4773a09c', '15757ae581304b58c0095b41516f7d1b06aa12a2'),
   'openpilot/selfdrive/car/card.py': ('fdb69fb660a7d5502b25a4e7ad136b6629601b19', 'ae65529e8fb0c5c068cfd9d6303cfb90b83adc2b'),
 }
 DBC_EDITS = {
@@ -28,7 +28,7 @@ DBC_EDITS = {
   'opendbc/car/honda/interface.py': ('f294e4f89169112aa45975f0ca90ca21c2466e43', '26450f56eee964a2d2b758c22ee3dd318884200a'),
 }
 ADDITION_BLOBS = {
-  '.github/workflows/mdx-verify-arm64.yaml': '8a31edc6b22eab593a039015ec982fbfd758bb88',
+  '.github/workflows/mdx-verify-arm64.yaml': 'dd97667cbb47b89a24a6d8876d7ecd46b7e46970',
   'opendbc/car/honda/mdx_replay.py': '5e4b5116cd96cf2827bc4a410ed6a89256e50696',
   'opendbc/car/honda/tests/test_mdx_replay.py': 'b2a37445ac1aa56dbf7bfaef90f875792db7e8f1',
   'opendbc/car/honda/tests/test_mdx_passive.py': '10523d353ff7e56b058673a2c4432159c1db8d01',
