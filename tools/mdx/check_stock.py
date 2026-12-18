@@ -25,13 +25,13 @@ APP_EDITS = {
 }
 DBC_EDITS = {
   'opendbc/car/honda/carcontroller.py': ('229768ea70afb01cab88b7f650fec9b740797737', '8c40306d43b31581af63230f718e1af7cff2960a'),
-  'opendbc/car/honda/interface.py': ('f294e4f89169112aa45975f0ca90ca21c2466e43', '6d3d2f2baa04945d424bbb6f4bf306815f44ef9c'),
+  'opendbc/car/honda/interface.py': ('f294e4f89169112aa45975f0ca90ca21c2466e43', '6036418594d57b06492d61e44f046a906057fb4a'),
 }
 ADDITION_BLOBS = {
   'tools/mdx/check_startup.py': '2fd8dcf2b6714ae4eb229b8844453370a0a4640e',
-  'opendbc/car/honda/mdx_startup.py': '9e45bfcbb9802ac5bfe0b80bc02aa5047efcf088',
+  'opendbc/car/honda/mdx_startup.py': '5453563ab9603c4be478f3d38f2073543541ee14',
   'opendbc/car/honda/mdx_simulation.py': '9e32dfa2e311db4c76b7080b95f00f0aa444dfa6',
-  'opendbc/car/honda/tests/test_mdx_startup.py': '893ba5bf9ce6953468c7940c89859df39b4114f7',
+  'opendbc/car/honda/tests/test_mdx_startup.py': '1ecbd74776f7110c8f37bf674fee54c83c1ffebf',
   '.github/workflows/mdx-verify-arm64.yaml': '151e50f188da33bb8de88b8970fdd7c95eacf6c4',
   'opendbc/car/honda/mdx_replay.py': 'd8676b18d4b08160c89827ceb77a08e62184218b',
   'opendbc/car/honda/tests/test_mdx_replay.py': '4e64ddee708172ad0f20ab9098b36083a9c8f3b5',
