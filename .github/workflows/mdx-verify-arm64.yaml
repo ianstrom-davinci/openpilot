@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 45
     env:
       GIT_LFS_SKIP_SMUDGE: '1'
-      SOURCE: ${{ matrix.revision == 'base' && '4631f9d37aa52d65136daa234dffc405a945b126' || github.sha }}
+      SOURCE: ${{ matrix.revision == 'base' && '030db2cd0abff3070f0dded18035d7ef664f78e9' || github.sha }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -239,7 +239,7 @@ jobs:
             from opendbc.car.honda.tests.test_mdx_startup import Fixture
             modules = ['opendbc.car.honda.tests.test_mdx_' + name for name in ('passive', 'replay', 'startup')]
             mdx = unittest.TextTestRunner(verbosity=1).run(unittest.defaultTestLoader.loadTestsFromNames(modules))
-            assert mdx.wasSuccessful() and mdx.testsRun >= 83 and not mdx.skipped
+            assert mdx.wasSuccessful() and mdx.testsRun >= 91 and not mdx.skipped
             print('AGNOS MDX interface and startup tests passed:', mdx.testsRun)
             # No Car constructor, IPC, diagnostic callback, hardware or filesystem settings.
             # Exercise Car.step with initialization complete; any controls call is a failure.
@@ -283,6 +283,15 @@ jobs:
                 assert fixture.rx.board_rejection_seen == (i >= 8)
               assert bus.state_publish.call_count == 9 and not bus.controls_update.called
             print('AGNOS MDX passive card steps passed: 18; control calls: 0')
+            # Separate isolated lifecycle test: real packaged Params and migration,
+            # supplied interface, mocked sockets and synthetic RX. No process started.
+            import runpy
+            from openpilot.sunnypilot.selfdrive.car import cruise_ext
+            from openpilot.sunnypilot.system.params_migration import run_migration
+            exercise = runpy.run_path('tools/mdx/check_startup.py')['exercise']
+            counts = exercise(card, cruise_ext, run_migration, Fixture, can_list_to_can_capnp)
+            assert counts == {'starts': 4, 'refused': 2, 'steps': 16, 'reports': 56}
+            print('AGNOS MDX constructors: 4 accepted, 2 stale-write refusals; 16 steps, 56 serialized reports, zero TX')
             from openpilot.selfdrive.ui import ui
             assert callable(ui.main) and not ui.BIG_UI and callable(ui.MiciMainLayout)
             assert all(proc.proc is None for proc in manager.managed_processes.values())

@@ -116,13 +116,22 @@ class Car:
       self.RI = interfaces[self.CI.CP.carFingerprint].RadarInterface(self.CI.CP, self.CI.CP_SP)
       self.CP = self.CI.CP
       self.CP_SP = self.CI.CP_SP
-
-      # continue onto next fingerprinting step in pandad
-      self.params.put_bool("FirmwareQueryDone", True, block=True)
     else:
       assert RI is not None
       self.CI, self.CP, self.CP_SP = CI, CI.CP, CI.CP_SP
       self.RI = RI
+
+    # A card-only restart need not clear the previous process's request.
+    # Invalidate it before signaling query completion or publishing new params.
+    # This cannot retract a request pandad already consumed or prove board state.
+    if self.CP.carFingerprint == HONDA.ACURA_MDX_4G and self.params.get_bool("ControlsReady"):
+      self.params.put_bool("ControlsReady", False, block=True)
+      if self.params.get_bool("ControlsReady"):
+        raise RuntimeError("stale MDX readiness request")
+
+    if CI is None:
+      # continue onto next fingerprinting step in pandad
+      self.params.put_bool("FirmwareQueryDone", True, block=True)
 
     self.CP.alternativeExperience = 0
     # mads
@@ -271,6 +280,12 @@ class Car:
 
   def controls_update(self, CS: car.CarState, CC: car.CarControl, CC_SP: custom.CarControlSP):
     """control update loop, driven by carControl"""
+
+    # An event flag or a normal return from Honda init is not confirmation
+    # of a handoff. Block both first and subsequent calls independently of
+    # passive mode: neither a readiness request nor an empty TX is permitted.
+    if self.CP.carFingerprint == HONDA.ACURA_MDX_4G:
+      return
 
     if not self.initialized_prev:
       # Initialize CarInterface, once controls are ready

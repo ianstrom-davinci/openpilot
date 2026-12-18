@@ -21,22 +21,23 @@ DBC_MANIFEST = 'f5fd0a567af16f37f1d74d2daad7846f52698e1ea8776738061856dd7bafc89e
 # planners, model selection, pedal maps, controller code or safety policies.
 APP_EDITS = {
   '.gitmodules': ('31b566f17c737671c99843cbbd6b778e4773a09c', '15757ae581304b58c0095b41516f7d1b06aa12a2'),
-  'openpilot/selfdrive/car/card.py': ('fdb69fb660a7d5502b25a4e7ad136b6629601b19', 'ae65529e8fb0c5c068cfd9d6303cfb90b83adc2b'),
+  'openpilot/selfdrive/car/card.py': ('fdb69fb660a7d5502b25a4e7ad136b6629601b19', '348a444eb65f4927ac0ac1681dd835ecb7ed130a'),
 }
 DBC_EDITS = {
   'opendbc/car/honda/carcontroller.py': ('229768ea70afb01cab88b7f650fec9b740797737', '8c40306d43b31581af63230f718e1af7cff2960a'),
-  'opendbc/car/honda/interface.py': ('f294e4f89169112aa45975f0ca90ca21c2466e43', '8eb7fb3cb499b2332fb45be67e4cc0bfde689b7f'),
+  'opendbc/car/honda/interface.py': ('f294e4f89169112aa45975f0ca90ca21c2466e43', '6d3d2f2baa04945d424bbb6f4bf306815f44ef9c'),
 }
 ADDITION_BLOBS = {
-  'opendbc/car/honda/mdx_startup.py': 'acc03252430388acc7dc1352a0af46641d5d6e1b',
+  'tools/mdx/check_startup.py': '2fd8dcf2b6714ae4eb229b8844453370a0a4640e',
+  'opendbc/car/honda/mdx_startup.py': '9e45bfcbb9802ac5bfe0b80bc02aa5047efcf088',
   'opendbc/car/honda/mdx_simulation.py': '9e32dfa2e311db4c76b7080b95f00f0aa444dfa6',
-  'opendbc/car/honda/tests/test_mdx_startup.py': '6f8a7e38217a4e64c5e0fa4b52810fe51c4780ec',
-  '.github/workflows/mdx-verify-arm64.yaml': '708840163b3706ca26a48466e222ab12a90cfd82',
-  'opendbc/car/honda/mdx_replay.py': 'd1631ad0bbbcb04ceb0b21cf52f5248ed4e0ec4c',
-  'opendbc/car/honda/tests/test_mdx_replay.py': '73d06b01e6edb5aa7346e786a1118e7c59c4b19e',
-  'opendbc/car/honda/tests/test_mdx_passive.py': '10523d353ff7e56b058673a2c4432159c1db8d01',
+  'opendbc/car/honda/tests/test_mdx_startup.py': '893ba5bf9ce6953468c7940c89859df39b4114f7',
+  '.github/workflows/mdx-verify-arm64.yaml': '151e50f188da33bb8de88b8970fdd7c95eacf6c4',
+  'opendbc/car/honda/mdx_replay.py': 'd8676b18d4b08160c89827ceb77a08e62184218b',
+  'opendbc/car/honda/tests/test_mdx_replay.py': '4e64ddee708172ad0f20ab9098b36083a9c8f3b5',
+  'opendbc/car/honda/tests/test_mdx_passive.py': '4f6daba6e205be58d9aedd5759405c859f1bc458',
 }
-APP_EXTRA = {'MDX-DEVELOPMENT.md', 'tools/mdx/check_stock.py', '.github/workflows/mdx-verify-arm64.yaml'}
+APP_EXTRA = {'MDX-DEVELOPMENT.md', 'tools/mdx/check_stock.py', 'tools/mdx/check_startup.py', '.github/workflows/mdx-verify-arm64.yaml'}
 DBC_EXTRA = {
   'MDX-DEVELOPMENT.md', 'opendbc/car/honda/mdx_replay.py', 'opendbc/car/honda/mdx_startup.py', 'opendbc/car/honda/mdx_simulation.py',
   'opendbc/car/honda/tests/test_mdx_passive.py', 'opendbc/car/honda/tests/test_mdx_replay.py', 'opendbc/car/honda/tests/test_mdx_startup.py',
