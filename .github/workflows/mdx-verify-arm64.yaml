@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 45
     env:
       GIT_LFS_SKIP_SMUDGE: '1'
-      SOURCE: ${{ matrix.revision == 'base' && 'a14f8d949fee16696f315f7808aa4716d4c7de1d' || github.sha }}
+      SOURCE: ${{ matrix.revision == 'base' && '6adeebda15f65c3eb3b23b71b32f3079603e04c9' || github.sha }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -233,6 +233,37 @@ jobs:
             result = unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromNames(tests))
             assert result.wasSuccessful() and result.testsRun == 11 and not result.skipped
             print('AGNOS CPU camera, turn and projection tests passed:', result.testsRun)
+            # Exercise the packaged 1.0 interface using only synthetic receive data.
+            from types import SimpleNamespace
+            from unittest.mock import Mock
+            from opendbc.car.honda.tests.test_mdx_startup import Fixture
+            modules = ['opendbc.car.honda.tests.test_mdx_' + name for name in ('passive', 'replay', 'startup')]
+            mdx = unittest.TextTestRunner(verbosity=1).run(unittest.defaultTestLoader.loadTestsFromNames(modules))
+            assert mdx.wasSuccessful() and mdx.testsRun >= 64 and not mdx.skipped
+            print('AGNOS MDX interface and startup tests passed:', mdx.testsRun)
+            # No Car constructor, IPC, diagnostic callback, hardware or filesystem settings.
+            # Exercise Car.step with initialization complete; any controls call is a failure.
+            from openpilot.cereal import log
+            from openpilot.selfdrive.pandad import can_capnp_to_list, can_list_to_can_capnp
+            for alpha in (False, True):
+              fixture = Fixture(alpha)
+              bus = SimpleNamespace(CP=fixture.ci.CP, state_publish=Mock(), controls_update=Mock(side_effect=AssertionError),
+                                    sm=type('Ready', (dict,), {'seen': {'onroadEvents': True}})(onroadEvents=[]))
+              assert bus.CP.passive and bus.CP.dashcamOnly
+              for i, fault in enumerate((False, True, True, False)):
+                frames = fixture.frames(fault=fault, stock=True)
+                packet = can_list_to_can_capnp(frames)
+                with log.Event.from_bytes(packet) as event:
+                  copy = event.as_builder()
+                  copy.logMonoTime = (i + 1) * 10_000_000
+                  decoded = can_capnp_to_list([copy.to_bytes()])
+                assert decoded == [((i + 1) * 10_000_000, frames)]
+                bus.state_update = Mock(return_value=(*fixture.ci.update(decoded), None))
+                card.Car.step(bus)
+                assert bus.initialized_prev and bus.CS_prev.canValid and bus.CS_prev.accFaulted == fault
+                assert bus.CS_prev.cruiseState.available != fault
+              assert bus.state_publish.call_count == 4 and not bus.controls_update.called
+            print('AGNOS MDX passive card steps passed: 8; control calls: 0')
             from openpilot.selfdrive.ui import ui
             assert callable(ui.main) and not ui.BIG_UI and callable(ui.MiciMainLayout)
             assert all(proc.proc is None for proc in manager.managed_processes.values())

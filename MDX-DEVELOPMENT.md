@@ -2,7 +2,7 @@
 
 Directly based on [sunnypilot master a5e55a42](https://github.com/sunnypilot/sunnypilot/commit/a5e55a425449d09d4f977f56d9a513b75b7e183c), following the openpilot 1.0 merge. This is source, not a stable release or a prebuilt device image. `opendbc_repo` pins the companion vehicle library. No MVL dependency.
 
-For `ACURA_MDX_4G`, the application selects passive mode and `noOutput` after parameter overrides. The vehicle library independently blocks controller output and Honda ECU initialization. The TJA encoder is tested only in memory. Startup analysis is a separate offline observer, **not a live handoff fix**. Fingerprinting/firmware queries are distinct from controller output; this application is not a listen-only CAN tool.
+For `ACURA_MDX_4G`, the application selects passive mode and `noOutput` after parameter overrides. The vehicle library independently blocks controller output and Honda ECU initialization. The TJA encoder is tested only in memory. Startup timing is modelled separately, **not a live handoff fix**. Fingerprinting/firmware queries are distinct from controller output; this application is not a listen-only CAN tool.
 
 ## Reproduce the checks
 
@@ -16,6 +16,12 @@ python3 tools/mdx/check_stock.py
 See [vehicle-library checks](opendbc_repo/MDX-DEVELOPMENT.md) for the broader suite. The stock check reconstructs both upstream index manifests after verifying the exact reviewed changes. It works on shallow checkouts, rejects unexpected files and detects unstaged modifications. Check with a clean working tree. For any upstream change, independently compare the new upstream trees and reviewed MDX patches before changing the pins. The upstream digest can be reproduced by running `git ls-files --stage -z | sha256sum` in a clean checkout of each pinned upstream commit.
 
 The reference is **unmodified sunnypilot 1.0 driving behavior**, not an exact copy of the earlier comma release tag. The inherited Scarab pointer, Standard personality default, planner, following and stopped gaps, acceleration/jerk, launch behavior, pedal calibration and model selection are unchanged. The check covers source and Git LFS pointers, not downloaded model bytes, active device settings or inference.
+
+## Working-MDX startup port
+
+The vehicle library now runs the classic MDX receive logic inside the real 1.0 `CarInterface.update` path. It distinguishes stock traffic from TX echoes, watches the correct split bus and keeps raw cruise faults visible in both longitudinal modes. It does not infer physical relay status. The previous working branch is a reference, not a dependency. No pedal overrides, board permission changes, fault masking or diagnostic clearing are included.
+
+A separate clocked simulation consumes those inputs and independently stamped synthetic safety/relay samples. Unlike the trace reader, it predicts timing without being supplied the handoff event. **Its outputs are hypothetical timestamps and counts, not CAN commands.** No active cutover is connected. The ARM head also runs the packaged MDX tests and eight isolated `Car.step` calls using the real CAN serialization functions, fixture state, a mocked publisher and a trap on control calls. The manager and the real car process are never started. This checks software wiring, not vehicle operation, low-speed steering or fault recovery.
 
 ## Before any device trial
 
