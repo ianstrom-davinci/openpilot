@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 45
     env:
       GIT_LFS_SKIP_SMUDGE: '1'
-      SOURCE: ${{ matrix.revision == 'base' && '6adeebda15f65c3eb3b23b71b32f3079603e04c9' || github.sha }}
+      SOURCE: ${{ matrix.revision == 'base' && '4631f9d37aa52d65136daa234dffc405a945b126' || github.sha }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -239,7 +239,7 @@ jobs:
             from opendbc.car.honda.tests.test_mdx_startup import Fixture
             modules = ['opendbc.car.honda.tests.test_mdx_' + name for name in ('passive', 'replay', 'startup')]
             mdx = unittest.TextTestRunner(verbosity=1).run(unittest.defaultTestLoader.loadTestsFromNames(modules))
-            assert mdx.wasSuccessful() and mdx.testsRun >= 64 and not mdx.skipped
+            assert mdx.wasSuccessful() and mdx.testsRun >= 83 and not mdx.skipped
             print('AGNOS MDX interface and startup tests passed:', mdx.testsRun)
             # No Car constructor, IPC, diagnostic callback, hardware or filesystem settings.
             # Exercise Car.step with initialization complete; any controls call is a failure.
@@ -263,7 +263,26 @@ jobs:
                 assert bus.initialized_prev and bus.CS_prev.canValid and bus.CS_prev.accFaulted == fault
                 assert bus.CS_prev.cruiseState.available != fault
               assert bus.state_publish.call_count == 4 and not bus.controls_update.called
-            print('AGNOS MDX passive card steps passed: 8; control calls: 0')
+              # Keep real warning bits and board refusals distinct across the wire.
+              for i, kind in enumerate(('braking', 'clear', 'echo', 'refusal', 'clear'), start=5):
+                first = []
+                if kind == 'braking':
+                  first.append(fixture.msg('ACC_CONTROL', AEB_STATUS=1, ACCEL_COMMAND=-1.))
+                if kind in ('echo', 'refusal'):
+                  first.append((0x123, b'', 129 if kind == 'echo' else 193))
+                frames = fixture.frames(before=first, stock=True)
+                with log.Event.from_bytes(can_list_to_can_capnp(frames)) as event:
+                  copy = event.as_builder()
+                  copy.logMonoTime = i * 10_000_000
+                  decoded = can_capnp_to_list([copy.to_bytes()])
+                assert decoded == [(i * 10_000_000, frames)]
+                bus.state_update = Mock(return_value=(*fixture.ci.update(decoded), None))
+                card.Car.step(bus)
+                assert bus.CS_prev.canValid and not bus.CS_prev.accFaulted and bus.CS_prev.cruiseState.available
+                assert bus.CS_prev.stockAeb == (kind == 'braking') and not bus.CS_prev.stockFcw
+                assert fixture.rx.board_rejection_seen == (i >= 8)
+              assert bus.state_publish.call_count == 9 and not bus.controls_update.called
+            print('AGNOS MDX passive card steps passed: 18; control calls: 0')
             from openpilot.selfdrive.ui import ui
             assert callable(ui.main) and not ui.BIG_UI and callable(ui.MiciMainLayout)
             assert all(proc.proc is None for proc in manager.managed_processes.values())

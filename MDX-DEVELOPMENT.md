@@ -29,6 +29,12 @@ A separate clocked simulation consumes those inputs and independently stamped sy
 - Verify persisted personality, active bundle/runner, control mode and other user overrides. Source defaults do not reset a device. Do not auto-reset preferences.
 - Require real trace, bench, safety and controlled validation before active use. On this platform stock ACC differs from Alpha Longitudinal, which can disable factory collision mitigation including automatic emergency braking and forward collision warnings. This branch does not enable that transition.
 
+## Why the historical handoff cannot be connected as-is
+
+The 1.0 Honda safety policy does not permit the working fork's delayed diagnostic pair in Honda mode. A successful build, a `ControlsReady` request, simulated slots or an application send intent are not authorization or evidence of transmission. The upstream task checks the request at 10 Hz; faster scheduling in a test fixture cannot change the policy or guarantee handoff timing. No firmware permissions, process scheduling or driving parameters were changed.
+
+This revision keeps factory emergency-braking **reports** visible in passive vehicle state when a validated stock frame matches the upstream Bosch condition, including a same-batch clear. It cannot supply factory AEB, FCW or a visible user alert. Passive mode skips normal driving alerts. A board refusal invalidates startup evaluation, not the vehicle's MAIN state. The [vehicle-library evidence contract](opendbc_repo/MDX-DEVELOPMENT.md) describes required raw inputs, blocked counts and limits. The ARM probe covers these reports across serialization, with controls trapped throughout.
+
 ## Offline evidence contract
 
 Do not use a boolean, CAN silence, an inferred fault-free state or a retimestamped delivery as an independent relay or safety reading. The replay observer requires separately tagged, increasing acquisition sequences and timestamps for both sources; missing evidence cannot qualify a start. Only tests manufacture synthetic samples. The recorder must establish real provenance, clock alignment and physical relay status. The reader cannot authenticate a fabricated source. The 30 ms screen is deliberately restrictive and **not** a vehicle requirement. A lower-rate log is insufficient for this test; do not interpolate it to manufacture readiness.
